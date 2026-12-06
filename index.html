@@ -147,7 +147,8 @@ function load(){
  }catch(e){}
  var s=JSON.parse(JSON.stringify(DEF));s.device='D'+Math.random().toString(36).slice(2,7);return s;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('ذاكرة الجهاز ممتلئة — نزّل نسخة احتياطية')}}
-function uid(){return S.device+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
+var UIDN=0;   /* عدّاد للجلسة: سطور كثيرة في الجزء نفسه من الثانية لا تتكرر معرّفاتها */
+function uid(){UIDN++;return S.device+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)+UIDN.toString(36)}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2000)}
@@ -2163,12 +2164,13 @@ function khV(){
    (ME.role==='admin'?'<button class="ok" style="width:100%" onclick="khSeed()">تحميل الجرد الافتتاحي ('+KHAF_SEED.length+' مادة)</button>'
     :'<div class="warn">يحمّله علي عصام من حسابه مرة واحدة.</div>')+'</div>';
  }
- var list=khItems();
+ var list=khItems(), gap=prevD?Math.round((Date.parse(d)-Date.parse(prevD))/864e5):0;
  var done=list.filter(function(x){return khQtyOn(x.kind,x.it.c,d)!==null}).length;
  var h='<div class="card"><h2>جرد اليوم — '+d+'</h2>'+
   '<p class="muted">اكتب المجرود الآن لكل مادة — لكل شركة / تاريخ نفاد على حدة. المصروف يُحسب تلقائياً من رصيد أمس.</p>'+
   '<div class="kpis"><div class="kpi"><div class="n">'+done+' / '+list.length+'</div><small>مادة</small></div>'+
   '<div class="kpi"><div class="n">'+(prevD||'—')+'</div><small>آخر جرد</small></div></div>'+
+  (gap>3?'<div class="warn" style="margin-top:8px">آخر جرد مسجّل بتاريخ '+prevD+' (قبل '+gap+' يوماً). «صُرف» اليوم يشمل كل ما خرج منذ ذلك التاريخ — ليس صرف يوم واحد. من الجرد التالي يعود الحساب يومياً.</div>':'')+
   '<input id="kq" placeholder="ابحث…" value="'+esc(Q)+'" oninput="Q=this.value;render()"></div>';
  var t=norm8(Q||'');
  var shown=list.filter(function(x){return !t||norm8(x.it.n+' '+(x.it.s||'')).indexOf(t)>=0});
@@ -2179,7 +2181,7 @@ function khV(){
   var exp=nearestExpiry('khafira',kind,code), st=statusOf(exp);
   return '<div class="item"><div class="rowb"><div style="flex:1">'+
    '<div class="nm">'+esc(x.it.n)+'</div>'+
-   '<div class="sb">أمس '+fq(prev)+(inn?' · وارد '+fq(inn):'')+
+   '<div class="sb">'+(gap>1?'آخر جرد ':'أمس ')+fq(prev)+(inn?' · وارد '+fq(inn):'')+
      (out===null?'':' · <b style="color:'+(out<0?'#9C0006':'#0B6B2E')+'">صُرف '+fq(out)+'</b>')+
      (st==='منتهي'?' · <span style="color:#9C0006">منتهي</span>':st==='قريب النفاد'?' · <span style="color:#8A6100">قريب النفاد</span>':'')+
      (part?' · <span style="color:#8A6100">لم تُجرد كل الشركات</span>':'')+
@@ -2378,12 +2380,14 @@ function isDelRx(id){
 function isJardV(){
  if(!isSeeded())return isRxV();
  var d=today(), list=isItems(), t=norm8(Q||'');
- var done=0, diffs=0;
+ var done=0, diffs=0, pd='';
+ S.counts.forEach(function(c){if(c.unit===ISTI){var k=dkey(c.date);if(k&&k<d&&k>pd)pd=k}});
  list.forEach(function(x){var tot=lcTotal(ISTI,x.code);if(tot!==null){done++;var r=isTodayRow(x.code);if(r&&+r.diff&&!lcPartial(ISTI,x.kind,x.code))diffs++}});
  var h='<div class="card"><h2>جرد الصيدلية الاستشارية — '+d+'</h2>'+
   '<p class="muted">اكتب الموجود فعلاً لكل شركة / تاريخ نفاد على حدة. التطبيق يجمعها ويقارن المجموع بالمتوقع (آخر جرد + الوارد − ما صُرف بالوصفات).</p>'+
   '<div class="kpis"><div class="kpi"><div class="n">'+done+' / '+list.length+'</div><small>جُردت اليوم</small></div>'+
   '<div class="kpi"><div class="n" style="color:'+(diffs?'#9C0006':'#0B6B2E')+'">'+diffs+'</div><small>فيها فرق</small></div></div>'+
+  (pd===ISTI_DATE?'<div class="warn" style="margin-top:8px">هذا أول جرد بعد الرصيد الافتتاحي (ملف الاستشارية بتاريخ '+ISTI_DATE+'). «المتوقع» هو كمية الملف، والفرق يشمل كل ما صُرف منذ ذلك التاريخ قبل العمل بالتطبيق — سجّل الموجود فعلاً. بعد هذا الجرد تصبح المقارنة يومية.</div>':'')+
   '<input placeholder="ابحث…" value="'+esc(Q)+'" oninput="Q=this.value;render()"></div>';
  var cur='';
  list.filter(function(x){return !t||norm8(x.it.n+' '+(x.it.s||'')).indexOf(t)>=0}).forEach(function(x){
@@ -2636,7 +2640,8 @@ function uUse(unit,kind,code,from,to){
   if(ds[i]<from||ds[i]>to)continue;
   var a=ds[i-1],b=ds[i],inn=0,ta=tm(a),tb=tm(b);
   (S.moves||[]).forEach(function(m){if(m.unit===unit&&m.code===code&&m.dir==='in'&&(m.ts||0)>ta&&(m.ts||0)<=tb)inn+=+m.qty||0});
-  var out=q(a)+inn-q(b); if(out>0)tot+=out;
+  var out=q(a)+inn-q(b); if(out>0){var lo=a<from?addDays(from,-1):a,g=(Date.parse(b)-Date.parse(a))/864e5,w=(Date.parse(b)-Date.parse(lo))/864e5;
+   tot+=g>0?out*Math.max(0,Math.min(1,w/g)):out}   /* فجوة تبدأ قبل النافذة: يُحسب نصيب النافذة فقط */
  }
  return r5(tot);
 }
