@@ -491,6 +491,7 @@ async function doLogin(){
  if(!ok){LOGINERR=navigator.onLine?'اسم المستخدم أو كلمة السر غير صحيحة':'أول تسجيل دخول على هذا الجهاز يحتاج إنترنت';return render()}
  var person=ORG.users.find(function(x){return x.id===id});
  if(!person){LOGINERR='هذا الحساب غير مرتبط بموظف — راجع الإدارة';return render()}
+ try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store)navigator.credentials.store(new PasswordCredential({id:u,password:p,name:person.name||u})).catch(function(){})}catch(e){}
  LOGINERR='';S.session={u:u,id:person.id,day:today(),tok:LOGINTOK||''};LOGINTOK='';S.needLogin=false;save();ME=person;TAB='';sync(true);render();
 }
 function logout(){if(!confirm('تسجيل الخروج؟'))return;S.session=null;save();ME=null;TAB='';render()}
@@ -545,13 +546,14 @@ function loginV(){
    '<div style="height:1px;background:#ffffff2e;margin:13px 34px"></div>'+
    '<div style="font-size:13px;opacity:.85"><b>تتبع</b> — نظام متابعة العمل اليومي</div>'+
   '</div>'+
-  '<div style="padding:16px">'+
-   '<label>اسم المستخدم</label><input id="lu" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="مثال: mustafa.fadhil" value="'+esc((S.session||{}).u||'')+'">'+
-   '<label>كلمة السر</label><input id="lp" type="password" placeholder="••••••" onkeydown="if(event.key===\'Enter\')doLogin()">'+
+  /* ١٣ كانون الأول: نموذج دخول حقيقي حتى يعرض الآيفون والأندرويد «حفظ كلمة السر» — الحسابات وكلمات السر كما هي */
+  '<form id="lf" method="post" action="#" autocomplete="on" style="padding:16px" onsubmit="event.preventDefault();doLogin();return false">'+
+   '<label for="lu">اسم المستخدم</label><input id="lu" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="مثال: mustafa.fadhil" value="'+esc((S.session||{}).u||'')+'">'+
+   '<label for="lp">كلمة السر</label><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="••••••">'+
    (LOGINERR?'<div class="warn" style="margin-top:10px;background:#FFC7CE;border-color:#E9A2AC">'+esc(LOGINERR)+'</div>':'')+
-   '<button style="width:100%;margin-top:13px;padding:13px;font-size:15px">دخول</button>'.replace('<button ','<button onclick="doLogin()" ')+
-   '<p class="muted" style="margin-top:11px;text-align:center;line-height:1.7">اسم المستخدم وكلمة السر تُسلَّم من إدارة الشعبة.<br>حسابك خاص بك — لا تشاركه مع أحد.</p>'+
-  '</div></div>'+
+   '<button type="submit" style="width:100%;margin-top:13px;padding:13px;font-size:15px">دخول</button>'+
+   '<p class="muted" style="margin-top:11px;text-align:center;line-height:1.7">اسم المستخدم وكلمة السر تُسلَّم من إدارة الشعبة.<br>عند الدخول يعرض هاتفك «حفظ كلمة السر» — اضغط حفظ حتى لا تحتاج كتابتها ثانية.<br>حسابك خاص بك — لا تشاركه مع أحد.</p>'+
+  '</form></div>'+
   '<p class="muted" style="text-align:center;font-size:11px">إدارة شعبة الصيدلة · '+new Date().getFullYear()+'</p>';
 }
 function pick(id){ME=ORG.users.find(function(u){return u.id===id});TAB='';sync(true);render()}
