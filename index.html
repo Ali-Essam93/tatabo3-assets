@@ -127,7 +127,7 @@ var DUTY={ 'P055':['jard'], 'P017':['order'] }; /* مصطفى فضل = الجر�
 var DEF={v:4,ids:{},moves:[],clinic:[],pvcases:[],pvlog:[],rx:[],session:null,pw:{},shorts:[],notes:[],utasks:[],dutyTs:0,dutySynced:true,syncUrl:'',device:'',counts:[],orders:[],dones:[],addedItems:[],staff:STAFF,duty:DUTY,lastPull:0};
 var S=load(); if(!S.dutySwap)S.dutySwap={}; if(!S.clinic)S.clinic=[];
 /* إصلاح ٩ تشرين الثاني: سحب كامل مرة واحدة لاسترجاع ما فات كل جهاز من صفوف وصلت متأخرة */
-if((S.syncV||0)<2){S.lastPull=0;S.syncV=2;}
+if((S.syncV||0)<3){S.lastPull=0;S.syncV=3;}   /* ١٣ كانون الأول: سحب كامل ثانٍ — الرصيد الافتتاحي للاستشارية والخافرة حُمّل في ٦ كانون الأول بتاريخ قديم فلم يصل للأجهزة */
 if(!S.pvcases)S.pvcases=[];
 if(!S.pvlog)S.pvlog=[];
 if(!S.rx)S.rx=[];
@@ -2102,7 +2102,7 @@ function khSeed(){
   if(!it)return;
   S.counts.push({id:uid(),unit:'khafira',kind:x.k,code:x.c,name:it.n,spec:it.s||'',cat:it.g||'',
     date:KHAF_DATE,lot:1,company:x.m||'',batch:x.b||'',expiry:x.e||'',note:'رصيد افتتاحي',
-    qty:x.q,book:'',diff:'',user:'P039',ts:Date.parse(KHAF_DATE+'T08:00:00Z'),synced:false});
+    qty:x.q,book:'',diff:'',user:'P039',ts:Date.now()+n,synced:false});
   n++;
  });
  save();sync(true);render();toast('حُمّلت '+n+' مادة ✓');
@@ -2192,6 +2192,14 @@ function khV(){
      'onclick="khAddIn(\''+kind+'\',\''+code+'\',\''+esc(x.it.n).replace(/'/g,"\\'")+'\')">+ وارد</button></div>'+
    '</div>';
  }).join('');
+ /* ١٣ كانون الأول: مادة موجودة فعلاً وليست في قائمة الخافرة — تُضاف للجرد من القائمة العامة */
+ if(t.length>=2){var mc={};list.forEach(function(x){mc[x.it.c]=1});
+  var more=items('drug').map(function(i){return {k:'drug',i:i}}).concat(items('supply').map(function(i){return {k:'supply',i:i}}))
+   .filter(function(o){return !mc[o.i.c]&&norm8(o.i.n+' '+(o.i.s||'')).indexOf(t)>=0}).slice(0,8);
+  if(more.length)h+='<div class="card"><h2>من القائمة العامة</h2><p class="muted">مادة موجودة عندكم وليست في القائمة؟ اضغط «أضف للجرد» واكتب الموجود.</p>'+
+   more.map(function(o){return '<div class="item"><div class="rowb" style="gap:6px"><div class="nm" style="flex:1">'+esc(o.i.n)+'</div>'+
+    '<button class="gh" style="font-size:11px;padding:5px 8px" onclick="lcAdd(\'khafira\',\''+o.k+'\',\''+o.i.c+'\')">+ أضف للجرد</button></div></div>'}).join('')+'</div>';
+ } else h+='<p class="muted" style="margin:6px 2px">مادة غير موجودة في القائمة؟ اكتب اسمها في البحث أعلاه لإضافتها.</p>';
  h+='<div class="card"><div class="rowb">'+
   '<button class="ok" style="flex:1" onclick="go(\'khmove\')">عرض حركة اليوم</button></div></div>';
  return h;
@@ -2261,7 +2269,7 @@ function isSeed(){
   lot[x.c]=(lot[x.c]||0)+1;
   S.counts.push({id:uid(),unit:ISTI,kind:x.k,code:x.c,name:it.n,spec:it.s||'',cat:it.g||'',
    date:ISTI_DATE,lot:lot[x.c],company:x.m||'',batch:x.b||'',expiry:x.e||'',note:'رصيد افتتاحي — ملف الاستشارية',
-   qty:x.q,book:'',diff:'',user:'P048',ts:Date.parse(ISTI_DATE+'T08:00:00Z')+n,synced:false});
+   qty:x.q,book:'',diff:'',user:'P048',ts:Date.now()+n,synced:false});
   n++;
  });
  save();sync(true);render();toast('حُمّل '+n+' سطراً ✓');
@@ -2403,6 +2411,13 @@ function isJardV(){
    '<button class="gh" style="font-size:11px;padding:5px 8px" onclick="isAddIn(\''+x.code+'\')">+ وارد</button></div></div>';
  });
  if(cur)h+='</div>';
+ /* ١٣ كانون الأول: مادة موجودة فعلاً وليست في قائمة الاستشارية — تُضاف للجرد من القائمة العامة */
+ if(t.length>=2){var mc={};list.forEach(function(x){mc[x.code]=1});
+  var more=items('drug').concat(items('supply')).filter(function(i){return !mc[i.c]&&norm8(i.n+' '+(i.s||'')).indexOf(t)>=0}).slice(0,8);
+  if(more.length)h+='<div class="card"><h2>من القائمة العامة</h2><p class="muted">مادة موجودة عندكم وليست في القائمة؟ اضغط «أضف للجرد» واكتب الموجود.</p>'+
+   more.map(function(i){var k=isKind(i.c);return '<div class="item"><div class="rowb" style="gap:6px"><div class="nm" style="flex:1">'+esc(i.n)+'</div>'+
+    '<button class="gh" style="font-size:11px;padding:5px 8px" onclick="lcAdd(ISTI,\''+k+'\',\''+i.c+'\')">+ أضف للجرد</button></div></div>'}).join('')+'</div>';
+ } else h+='<p class="muted" style="margin:6px 2px">مادة غير موجودة في القائمة؟ اكتب اسمها في البحث أعلاه لإضافتها.</p>';
  h+='<div class="card"><button class="ok" style="width:100%" onclick="isFinish()">إنهاء الجرد</button></div>';
  return h;
 }
