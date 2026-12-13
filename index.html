@@ -475,24 +475,33 @@ function sha256(msg){
 function hashOf(u,p){return sha256(SALT+String(u).trim().toLowerCase()+':'+p)}
 
 /* ===== تسجيل الدخول ===== */
-var LOGINTOK='';
+var LOGINTOK='', LFOK=false;
+/* الخطأ يُعرض في مكانه دون إعادة رسم النموذج — حتى لا يظن الهاتف أن الدخول نجح فيعرض حفظ كلمة سر خاطئة */
+function loginErr(m){LOGINERR=m;var e=document.getElementById('lerr');if(e&&e.style){e.textContent=m;e.style.display=m?'':'none'}else render()}
+/* حفظ كلمة السر يُعرض فقط بعد التأكد من صحتها */
+function offerSave(u,p,name){
+ try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store){navigator.credentials.store(new PasswordCredential({id:u,password:p,name:name||u})).catch(function(){});return false}}catch(e){}
+ try{var f=document.getElementById('lf');if(f&&f.submit){LFOK=true;f.submit();LFOK=false;return true}}catch(e){}
+ return false;
+}
 async function doLogin(){
  var u=(document.getElementById('lu').value||'').trim().toLowerCase();
  var p=document.getElementById('lp').value||'';
- if(!u||!p){LOGINERR='اكتب اسم المستخدم وكلمة السر';return render()}
+ if(!u||!p)return loginErr('اكتب اسم المستخدم وكلمة السر');
  var h=hashOf(u,p), id=(S.ids||{})[u], ok=false;
  if((S.pw||{})[u]===h && id)ok=true;
  if(!ok && navigator.onLine){
   try{
    var j=await jsonp('action=login&u='+encodeURIComponent(u)+'&h='+h);
    if(j&&j.ok){ok=true;id=j.id;S.pw=S.pw||{};S.pw[u]=h;S.ids=S.ids||{};S.ids[u]=id;LOGINTOK=j.tok||'';save()}
-  }catch(e){LOGINERR='تعذّر الاتصال بالخادم — تحقق من الإنترنت';return render()}
+  }catch(e){return loginErr('تعذّر الاتصال بالخادم — تحقق من الإنترنت')}
  }
- if(!ok){LOGINERR=navigator.onLine?'اسم المستخدم أو كلمة السر غير صحيحة':'أول تسجيل دخول على هذا الجهاز يحتاج إنترنت';return render()}
+ if(!ok)return loginErr(navigator.onLine?'اسم المستخدم أو كلمة السر غير صحيحة':'أول تسجيل دخول على هذا الجهاز يحتاج إنترنت');
  var person=ORG.users.find(function(x){return x.id===id});
- if(!person){LOGINERR='هذا الحساب غير مرتبط بموظف — راجع الإدارة';return render()}
- try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store)navigator.credentials.store(new PasswordCredential({id:u,password:p,name:person.name||u})).catch(function(){})}catch(e){}
- LOGINERR='';S.session={u:u,id:person.id,day:today(),tok:LOGINTOK||''};LOGINTOK='';S.needLogin=false;save();ME=person;TAB='';sync(true);render();
+ if(!person)return loginErr('هذا الحساب غير مرتبط بموظف — راجع الإدارة');
+ var viaForm=offerSave(u,p,person.name);
+ LOGINERR='';S.session={u:u,id:person.id,day:today(),tok:LOGINTOK||''};LOGINTOK='';S.needLogin=false;save();ME=person;TAB='';sync(true);
+ if(viaForm)setTimeout(render,300); else render();
 }
 function logout(){if(!confirm('تسجيل الخروج؟'))return;S.session=null;save();ME=null;TAB='';render()}
 function changePass(u){
@@ -547,11 +556,12 @@ function loginV(){
    '<div style="font-size:13px;opacity:.85"><b>تتبع</b> — نظام متابعة العمل اليومي</div>'+
   '</div>'+
   /* ١٣ كانون الأول: نموذج دخول حقيقي حتى يعرض الآيفون والأندرويد «حفظ كلمة السر» — الحسابات وكلمات السر كما هي */
-  '<form id="lf" method="post" action="#" autocomplete="on" style="padding:16px" onsubmit="event.preventDefault();doLogin();return false">'+
+  '<iframe name="lfsink" id="lfsink" src="about:blank" style="display:none" tabindex="-1" aria-hidden="true"></iframe>'+
+  '<form id="lf" method="post" action="about:blank" target="lfsink" autocomplete="on" style="padding:16px" onsubmit="return LFOK">'+
    '<label for="lu">اسم المستخدم</label><input id="lu" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="مثال: mustafa.fadhil" value="'+esc((S.session||{}).u||'')+'">'+
-   '<label for="lp">كلمة السر</label><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="••••••">'+
-   (LOGINERR?'<div class="warn" style="margin-top:10px;background:#FFC7CE;border-color:#E9A2AC">'+esc(LOGINERR)+'</div>':'')+
-   '<button type="submit" style="width:100%;margin-top:13px;padding:13px;font-size:15px">دخول</button>'+
+   '<label for="lp">كلمة السر</label><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="••••••" onkeydown="if(event.key===\'Enter\'){event.preventDefault();doLogin()}">'+
+   '<div id="lerr" class="warn" style="margin-top:10px;background:#FFC7CE;border-color:#E9A2AC;'+(LOGINERR?'':'display:none')+'">'+esc(LOGINERR)+'</div>'+
+   '<button type="button" onclick="doLogin()" style="width:100%;margin-top:13px;padding:13px;font-size:15px">دخول</button>'+
    '<p class="muted" style="margin-top:11px;text-align:center;line-height:1.7">اسم المستخدم وكلمة السر تُسلَّم من إدارة الشعبة.<br>عند الدخول يعرض هاتفك «حفظ كلمة السر» — اضغط حفظ حتى لا تحتاج كتابتها ثانية.<br>حسابك خاص بك — لا تشاركه مع أحد.</p>'+
   '</form></div>'+
   '<p class="muted" style="text-align:center;font-size:11px">إدارة شعبة الصيدلة · '+new Date().getFullYear()+'</p>';
