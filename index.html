@@ -127,7 +127,7 @@ var DUTY={ 'P055':['jard'], 'P017':['order'] }; /* مصطفى فضل = الجر�
 var DEF={v:4,ids:{},moves:[],clinic:[],pvcases:[],pvlog:[],rx:[],session:null,pw:{},shorts:[],notes:[],utasks:[],dutyTs:0,dutySynced:true,syncUrl:'',device:'',counts:[],orders:[],dones:[],addedItems:[],staff:STAFF,duty:DUTY,lastPull:0};
 var S=load(); if(!S.dutySwap)S.dutySwap={}; if(!S.clinic)S.clinic=[];
 /* إصلاح ٩ تشرين الثاني: سحب كامل مرة واحدة لاسترجاع ما فات كل جهاز من صفوف وصلت متأخرة */
-if((S.syncV||0)<3){S.lastPull=0;S.syncV=3;}   /* ١٣ كانون الأول: سحب كامل ثانٍ — الرصيد الافتتاحي للاستشارية والخافرة حُمّل في ٦ كانون الأول بتاريخ قديم فلم يصل للأجهزة */
+if((S.syncV||0)<4){S.lastPull=0;S.syncV=4;}   /* ١٣ كانون الأول: سحب كامل ثانٍ — الرصيد الافتتاحي للاستشارية والخافرة حُمّل في ٦ كانون الأول بتاريخ قديم فلم يصل للأجهزة */
 if(!S.pvcases)S.pvcases=[];
 if(!S.pvlog)S.pvlog=[];
 if(!S.rx)S.rx=[];
