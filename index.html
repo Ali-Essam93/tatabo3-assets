@@ -369,7 +369,7 @@ async function sync(silent,_retried){
    return;
   }
   if(j2&&j2.ok){
-   merge(S.counts,j2.counts);merge(S.dones,j2.dones);merge(S.addedItems,j2.items);
+   merge(S.counts,j2.counts);merge(S.dones,j2.dones);(j2.items||[]).forEach(function(x){if(!x||!x.c)return;var cur=S.addedItems.find(function(y){return y.c===x.c});if(!cur){x.synced=true;S.addedItems.push(x)}else if(Number(x.ts||0)>=Number(cur.ts||0)){layer(cur,x);cur.synced=true}});   /* الأصناف المضافة تُطابَق بالرمز c — لا id لها */
    S.addedItems.forEach(registerAdded);   /* أصناف الآخرين تدخل الفهرس عندنا أيضاً */
    merge(S.shorts,j2.shorts);if(j2.shorts&&j2.shorts.length)fixShorts();merge(S.notes,j2.notes);merge(S.utasks,j2.utasks);
    (j2.orders||[]).forEach(function(x){
