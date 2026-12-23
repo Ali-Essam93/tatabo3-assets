@@ -299,6 +299,18 @@ function logout(){ME=null;TAB='';render()}
 function closeM(){document.getElementById('modal').classList.remove('show')}
 function openM(h){document.getElementById('sheet').innerHTML=h;document.getElementById('modal').classList.add('show')}
 function go(t){TAB=t;Q='';render();window.scrollTo(0,0)}
+/* بعد وصول البيانات: تحديث الشاشة فقط إن لم يكن أحد يكتب — لا يُمسح أي إدخال */
+function refreshIfIdle(){
+ var m=document.getElementById('modal'),a=document.activeElement,i,x;
+ if(!ME||(m&&m.classList.contains('show'))||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+ var e=document.querySelectorAll('#app input,#app textarea,#app select');
+ for(i=0;i<e.length;i++){x=e[i];
+  if(x.tagName==='SELECT'){var d=0;for(var k=0;k<x.options.length;k++)if(x.options[k].defaultSelected)d=k;if(x.options.length&&x.selectedIndex!==d)return}
+  else if(x.type==='checkbox'||x.type==='radio'){if(x.checked!==x.defaultChecked)return}
+  else if(x.type!=='file'&&x.value!==x.defaultValue)return}
+ render();
+}
+var NOTYET='<div class="warn">بيانات وحدتك موجودة على الخادم ولم تصل إلى هذا الهاتف بعد. تأكد من الإنترنت، اضغط «تحميل الآن» وانتظر قليلاً.</div><button class="ok" style="width:100%;margin-top:8px" onclick="sync(false)">تحميل الآن</button>';
 function pill(){var p=document.getElementById('pill');var n=0;['counts','orders','dones','addedItems','shorts','notes','utasks','moves','clinic','pvcases','pvlog','rx'].forEach(function(k){
    n+=(S[k]||[]).filter(function(x){return !x.synced}).length});
  if((S.staff||[]).some(function(x){return x.synced===false}))n++;
@@ -500,7 +512,7 @@ async function doLogin(){
  var person=ORG.users.find(function(x){return x.id===id});
  if(!person)return loginErr('هذا الحساب غير مرتبط بموظف — راجع الإدارة');
  var viaForm=offerSave(u,p,person.name);
- LOGINERR='';S.session={u:u,id:person.id,day:today(),tok:LOGINTOK||''};LOGINTOK='';S.needLogin=false;save();ME=person;TAB='';sync(true);
+ LOGINERR='';S.session={u:u,id:person.id,day:today(),tok:LOGINTOK||''};LOGINTOK='';S.needLogin=false;save();ME=person;TAB='';sync(true).then(refreshIfIdle);
  if(viaForm)setTimeout(render,300); else render();
 }
 function logout(){if(!confirm('تسجيل الخروج؟'))return;S.session=null;save();ME=null;TAB='';render()}
@@ -2174,7 +2186,7 @@ function khV(){
   return '<div class="card"><h2>الصيدلية الخافرة</h2>'+
    '<p class="muted">لم يُحمّل الجرد الافتتاحي بعد.</p>'+
    (ME.role==='admin'?'<button class="ok" style="width:100%" onclick="khSeed()">تحميل الجرد الافتتاحي ('+KHAF_SEED.length+' مادة)</button>'
-    :'<div class="warn">يحمّله علي عصام من حسابه مرة واحدة.</div>')+'</div>';
+    :NOTYET)+'</div>';
  }
  var list=khItems(), gap=prevD?Math.round((Date.parse(d)-Date.parse(prevD))/864e5):0;
  var done=list.filter(function(x){return khQtyOn(x.kind,x.it.c,d)!==null}).length;
@@ -2315,7 +2327,7 @@ function isItems(){
 }
 /* ---------- الوصفات ---------- */
 function isRxV(){
- if(!isSeeded())return '<div class="card"><h2>الصيدلية الاستشارية</h2><p class="muted">لم يُحمّل الرصيد الافتتاحي بعد — يحمّله علي عصام من حسابه مرة واحدة، ثم تبدأ الوصفات.</p></div>';
+ if(!isSeeded())return '<div class="card"><h2>الصيدلية الاستشارية</h2><p class="muted">لم يُحمّل الرصيد الافتتاحي بعد.</p>'+NOTYET+'</div>';
  var d=today(), list=isRxLive().filter(function(r){return dkey(r.date)===d}).sort(function(a,b){return (b.ts||0)-(a.ts||0)});
  var units=0; list.forEach(function(r){(r.lines||[]).forEach(function(l){units+=+l.qty||0})});
  var h='<div class="card"><h2>وصفة جديدة</h2>'+
@@ -3920,7 +3932,8 @@ if(S.session&&S.session.id&&(S.pw||{})[S.session.u]){
  if(cand&&cand.role==='tech'&&S.session.day!==today()){S.session=null;save();cand=null;}
  ME=cand;
 }
-render();if(S.syncUrl)sync(true);
+render();if(ME)sync(true).then(refreshIfIdle);   /* ٢٣ كانون الأول: فتح التطبيق يزامن دائماً — كان لا يطلب شيئاً من الخادم */
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&ME&&Date.now()-(S.lastSyncAt||0)>300000)sync(true).then(refreshIfIdle)});
 </script>
 </body>
 </html>
