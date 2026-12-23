@@ -2153,7 +2153,7 @@ function jlogRows(U,D){
  var g={};
  S.counts.forEach(function(c){
   if(c.unit!==U||dkey(c.date)!==D||c.qty===''||c.qty==null)return;
-  var k=c.kind+'|'+c.code+'|'+(c.company||'')+'|'+(c.batch||'')+'|'+(c.expiry||'');
+  var k=c.kind+'|'+c.code+'|'+(c.lot||'')+'|'+(c.company||'')+'|'+(c.batch||'')+'|'+(c.expiry||'');
   if(!g[k]||(+c.ts||0)>=(+g[k].ts||0))g[k]=c;            /* آخر تعديل لكل شركة/وجبة يفوز */
  });
  var it={};
@@ -2165,9 +2165,13 @@ function jlogRows(U,D){
   if(c.diff!==''&&c.diff!=null)x.diff=(x.diff||0)+(+c.diff||0);
  });
  var out=Object.keys(it).map(function(k){return it[k]});
- if(U==='khafira')out.forEach(function(x){
-  x.prev=khPrev(x.kind,x.code,D); x.inn=khIn(x.kind,x.code,D); x.out=r5(x.prev+x.inn-x.qty);
- });
+ if(U==='khafira'){
+  var first=(khPrevDay(D)===KHAF_DATE);   /* أول جرد بعد الرصيد الافتتاحي: الوارد منذ ذلك اليوم غير مسجّل، فلا يُحسب مصروف */
+  out.forEach(function(x){
+   var q=khQtyOn(x.kind,x.code,D); if(q!==null)x.qty=q;   /* نفس حساب شاشة الخافرة */
+   x.prev=khPrev(x.kind,x.code,D); x.inn=khIn(x.kind,x.code,D); x.out=first?null:r5(x.prev+x.inn-x.qty);
+  });
+ }
  out.sort(function(a,b){return (a.kind===b.kind?0:a.kind==='drug'?-1:1)||String(a.cat).localeCompare(String(b.cat),'ar')||String(a.name).localeCompare(String(b.name))});
  return out;
 }
@@ -2186,14 +2190,16 @@ function jlogTable(U,D,paper){
  var th='<tr><th>ت</th><th>المادة</th>'+(kh?'<th>الرصيد السابق</th><th>الوارد</th>':'')+'<th>المجرود</th>'+
    (kh?'<th>المصروف</th>':'')+(hasBook?'<th>الدفتري</th>':'')+(hasDiff?'<th>الفرق</th>':'')+'</tr>';
  var opening=rows.every(function(x){return x.lots.every(function(c){return c.note==='رصيد افتتاحي'})});
+ var firstKh=kh&&rows.some(function(x){return x.out===null})&&!opening;
  return (opening?'<p class="muted">هذا اليوم هو الرصيد الافتتاحي (من ملف الإكسل).</p>':'')+
+  (firstKh?'<p class="muted">أول جرد بعد الرصيد الافتتاحي ('+KHAF_DATE+'): الوارد منذ ذلك اليوم غير مسجّل، فالمصروف يبدأ من الجرد التالي.</p>':'')+
   '<table class="jl">'+th+rows.map(function(x,i){
    var lots=x.lots.length>1||jlogLot(x.lots[0])?x.lots.map(function(c){return '<div style="font-size:10.5px;color:#56688A">'+esc(jlogLot(c)||'—')+(x.lots.length>1?' : '+fq(c.qty):'')+'</div>'}).join(''):'';
    var dif=x.diff;
    return '<tr><td>'+(i+1)+'</td><td style="text-align:'+(paper?'left':'right')+';direction:ltr">'+esc(x.name)+lots+'</td>'+
     (kh?'<td>'+fq(x.prev)+'</td><td>'+(x.inn?fq(x.inn):'—')+'</td>':'')+
     '<td><b>'+fq(x.qty)+'</b></td>'+
-    (kh?'<td'+(x.out<0?' style="color:#9C0006"':'')+'>'+fq(x.out)+'</td>':'')+
+    (kh?'<td'+(x.out<0?' style="color:#9C0006"':'')+'>'+(x.out===null?'—':fq(x.out))+'</td>':'')+
     (hasBook?'<td>'+(x.book===null?'—':fq(x.book))+'</td>':'')+
     (hasDiff?'<td'+(dif?' style="color:#9C0006;font-weight:700"':'')+'>'+(dif===null?'—':fq(dif))+'</td>':'')+'</tr>';
   }).join('')+'</table>';
