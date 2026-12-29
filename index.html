@@ -3690,7 +3690,10 @@ function archV(){
  return h;
 }
 /* ---------- طلبية اليوم — لكل أعضاء الوحدة ---------- */
-var CDBL=false;
+/* مضاعفة الطلبية حسب عدد أيام العطلة: ×١ عادي، ×٢ … ×٥ */
+var CMUL=1;
+function cmulTxt(m){return ['','عادي','×٢','×٣','×٤','×٥'][m]||('×'+m)}
+function cmulDays(m){return ['','يوم واحد','يومان','٣ أيام','٤ أيام','٥ أيام'][m]||(m+' أيام')}
 function clinOrderV(){
  var d=today(), rows=unitChart(d);
  var who={}; rows.forEach(function(r){who[r.user]=1});
@@ -3705,14 +3708,16 @@ function clinOrderV(){
   '<div class="kpis"><div class="kpi"><div class="n">'+n+' / '+team+'</div><small>صيادلة أرسلوا</small></div>'+
   '<div class="kpi"><div class="n">'+rows.length+'</div><small>مريض</small></div>'+
   '<div class="kpi"><div class="n">'+cols.length+'</div><small>صنف</small></div></div>'+
-  (dow===4?'<div class="warn" style="margin-top:8px">اليوم الخميس — التجهيز عادة مضاعف.</div>':'')+
+  (dow===4?'<div class="warn" style="margin-top:8px">اليوم الخميس — التجهيز عادة مضاعف. اختر عدد الأيام التي تغطيها الطلبية.</div>':'')+
   '<div class="rowb" style="margin-top:9px">'+
-   '<button class="'+(CDBL?'ok':'gh')+'" style="flex:1" onclick="CDBL=!CDBL;render()">'+(CDBL?'✓ مضاعفة مُفعّلة (×٢)':'مضاعفة الكميات (عطلة / خميس)')+'</button>'+
-   '<button class="sec" onclick="printOrder()">طباعة</button></div></div>';
+   '<div style="flex:1"><div class="sb" style="margin-bottom:5px">مضاعفة الكميات حسب أيام العطلة (الخفارة والتمريض):</div>'+
+   '<div class="pillbar" style="margin:0">'+[1,2,3,4,5].map(function(m){return '<button class="'+(CMUL===m?'act':'')+'" onclick="CMUL='+m+';render()">'+cmulTxt(m)+'</button>'}).join('')+'</div>'+
+   (CMUL>1?'<div class="sb" style="margin-top:5px;font-weight:700">✓ الكميات مضروبة ×'+CMUL+' — تغطي '+cmulDays(CMUL)+'</div>':'')+'</div></div>'+
+   '<div class="rowb" style="margin-top:8px"><button class="sec" style="flex:1" onclick="printOrder()">طباعة'+(CMUL>1?' (×'+CMUL+')':'')+'</button></div></div>';
  if(!cols.length)return h+'<div class="card muted">لم يُرسل أي جدول اليوم بعد.</div>';
  h+='<div class="card"><table><tr><th>ت</th><th>الصنف</th><th>الكمية</th></tr>'+
   cols.map(function(c,i){return '<tr><td>'+(i+1)+'</td><td style="text-align:right">'+esc(c.name)+'</td>'+
-   '<td><b>'+fq(CDBL?c.qty*2:c.qty)+'</b></td></tr>'}).join('')+'</table></div>';
+   '<td><b>'+fq(c.qty*CMUL)+'</b>'+(CMUL>1?'<div class="sb">'+fq(c.qty)+' × '+CMUL+'</div>':'')+'</td></tr>'}).join('')+'</table></div>';
  h+='<div class="card"><h2>من أرسل اليوم</h2>'+
   ORG.users.filter(function(u){return u.unit===ME.unit}).map(function(u){
    var c=rows.filter(function(r){return r.user===u.id}).length;
@@ -3728,10 +3733,10 @@ function printOrder(){
   'table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #000;padding:4px;font-size:12px}'+
   '.c{text-align:center}</style></head><body>'+
   '<h3>مستشفى الرعاية للتأهيل الصحي والنفسي — شعبة الصيدلة</h3>'+
-  '<div style="text-align:center;font-size:12px">طلبية الصيدلية السريرية إلى الصيدلية الداخلية'+(CDBL?' — مضاعفة':'')+'</div>'+
+  '<div style="text-align:center;font-size:12px">طلبية الصيدلية السريرية إلى الصيدلية الداخلية'+(CMUL>1?' — مضاعفة ×'+CMUL+' (تغطي '+cmulDays(CMUL)+')':'')+'</div>'+
   '<div style="text-align:left;font-size:12px;margin-top:6px">التاريخ : '+d+'</div>'+
   '<table><tr><th class="c">ت</th><th>الصنف</th><th class="c">الكمية</th></tr>'+
-  cols.map(function(c,i){return '<tr><td class="c">'+(i+1)+'</td><td>'+esc(c.name)+'</td><td class="c">'+fq(CDBL?c.qty*2:c.qty)+'</td></tr>'}).join('')+
+  cols.map(function(c,i){return '<tr><td class="c">'+(i+1)+'</td><td>'+esc(c.name)+'</td><td class="c">'+fq(c.qty*CMUL)+'</td></tr>'}).join('')+
   '</table><div style="margin-top:20px;font-size:12px">التوقيع : ..............................</div></body></html>');
  w.document.close(); setTimeout(function(){try{w.focus();w.print()}catch(e){}},500);
 }
